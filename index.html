@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>365</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #090612; color: #f6efff; font-family: "Courier New", monospace; overflow: hidden; }
+    #game-wrap { position: relative; width: 100vw; height: 100vh; display: flex; align-items: center; justify-content: center; background: #120922; }
+    canvas#game { width: 100%; height: 100%; max-width: 1280px; max-height: 720px; image-rendering: pixelated; border: 3px solid #53338a; }
+    #rotate-notice { display: none; position: fixed; inset: 0; z-index: 999; background: #0d081a; color: #fff; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; }
+    @media (orientation: portrait) and (max-width: 900px) { #rotate-notice { display: flex; } }
+    .hud { position: fixed; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; pointer-events: none; z-index: 10; }
+    .hud-left { display: flex; align-items: center; gap: 10px; }
+    .portrait-box { width: 56px; height: 56px; border: 3px solid #8a4fff; background: #1a102b; display: grid; place-items: center; }
+    .hearts { font-size: 15px; color: #ff5c8a; }
+    .lv-badge, .score-box { background: #261642; border: 2px solid #9d6bff; padding: 3px 8px; font-size: 13px; font-weight: bold; }
+    .score-box { border-color: #f5c542; color: #ffe58f; }
+    .controls { position: fixed; bottom: 14px; left: 14px; right: 14px; display: flex; justify-content: space-between; z-index: 20; pointer-events: none; }
+    .dpad { display: flex; gap: 10px; pointer-events: auto; }
+    .btn { width: 58px; height: 58px; background: rgba(31,18,56,0.92); border: 3px solid #9d6bff; color: #fff; font-size: 24px; border-radius: 6px; }
+    .btn-open { pointer-events: auto; width: auto; padding: 0 18px; height: 54px; font-size: 16px; border-color: #ffd166; color: #fff3c4; }
+    .modal-backdrop { display: none; position: fixed; inset: 0; z-index: 50; background: rgba(6,3,14,0.85); align-items: center; justify-content: center; padding: 16px; }
+    .modal-backdrop.open { display: flex; }
+    .modal { width: 100%; max-width: 620px; max-height: 88vh; overflow-y: auto; background: #1a102e; border: 3px solid #b488ff; padding: 20px; }
+    .modal h3 { margin: 0 0 10px; color: #ffd166; }
+    .modal p, .final-letter { white-space: pre-line; line-height: 1.6; font-size: 14.5px; }
+    .hint { display: none; background: #2c194d; border-left: 4px solid #ff7aa2; padding: 10px 12px; margin-bottom: 12px; color: #ffd6e4; }
+    .options { display: flex; flex-direction: column; gap: 8px; }
+    .opt-btn { text-align: left; padding: 12px; background: #261645; border: 2px solid #7d53c9; color: #fff; font-family: inherit; }
+    .close-btn { margin-top: 14px; padding: 10px 18px; background: #8a4fff; border: none; color: #fff; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <div id="rotate-notice"><h2>365</h2><p>Bebeğim, telefonu yatay çevirip oyna.</p></div>
+  <div class="hud">
+    <div class="hud-left">
+      <div class="portrait-box" id="portrait"></div>
+      <div><div class="hearts">♥♥♥</div><div class="lv-badge" id="lv-badge">Lv. 1</div></div>
+    </div>
+    <div class="score-box" id="score-box">★ 0 / 18</div>
+  </div>
+  <div id="game-wrap"><canvas id="game" width="960" height="540"></canvas></div>
+  <div class="controls">
+    <div class="dpad">
+      <button class="btn" id="btn-left">←</button>
+      <button class="btn" id="btn-right">→</button>
+      <button class="btn" id="btn-jump">↑</button>
+    </div>
+    <button class="btn btn-open" id="btn-open" style="display:none;">Aç ?</button>
+  </div>
+  <div class="modal-backdrop" id="modal">
+    <div class="modal">
+      <h3 id="modal-title"></h3>
+      <p id="modal-question"></p>
+      <div class="hint" id="modal-hint"></div>
+      <div class="options" id="modal-options"></div>
+      <div class="final-letter" id="final-letter" style="display:none;"></div>
+      <button class="close-btn" id="modal-close" style="display:none;">Kapat</button>
+    </div>
+  </div>
+  <script>
+    const LEVELS = [
+      [
+        { q: "1. Hangi ayda, hangi günde ve hangi saatte tanıştık?", options: ["26 Aralık saat 20.36", "24 Aralık saat 21.10", "28 Aralık saat 19.45"], answer: 0, hint: "Bebeğim, tarihi bilirsin ama saat 20.30'u geçmişti." },
+        { q: "2. Ne olmuştu ve biz nasıl tanışmıştık?", options: ["Instagram keşfet yorumu", "Grup sohbeti", "Ortak oyun lobisi"], answer: 1, hint: "Canımın içi, Eren'le Züleyha'nın kavga..." },
+        { q: "3. Benim sende ilk hoşuma giden şeyin neydi?", options: ["Beni zorbalaman", "İlk mesajda çok kibar olman", "Hemen fotoğraf atman"], answer: 0, hint: "Sevgilim, Fenerli ve esmer; kesin bu yaptı." }
+      ],
+      [
+        { q: "1. Birbirimizi sevdiğimizden tam emin olduğumuz gece hangisiydi?", options: ["10 Nisan", "18 Mayıs", "2 Haziran"], answer: 1, hint: "Bitanem, yine bayılmıştın :)" },
+        { q: "2. Başından beri hoşlanmama rağmen sana açılmamamın sebebi neydi?", options: ["Dengesizliğim", "Uzakta olmamız", "Utangaçlığım"], answer: 0, hint: "Bebeğim, senin için yine öldürdüğüm bir huyum." },
+        { q: "3. Benim için seni en çok anımsatan şarkı hangisi?", options: ["Sweater Weather", "Something About You", "Apocalypse"], answer: 1, hint: "Canımın içi, hayatımda gördüğüm en güzel kız." }
+      ],
+      [
+        { q: "1. Senin önerdiğin ama benim izlemeye üşendiğim film hangisi?", options: ["Interstellar", "La La Land", "Fight Club"], answer: 1, hint: "Sevgilim, şarkı klibi mi film mi belli değil demiştim." },
+        { q: "2. Sana en çok neden sinirleniyorum?", options: ["Geç cevap verdiğin için", "Çok kıskandığım için", "Çok uykucu olduğun için"], answer: 1, hint: "Bitanem, erkek arkadaşlarım beni delirtiyor." },
+        { q: "3. İlk gitmeyi planladığımız yer neresi?", options: ["İzlanda", "Norveç", "İsviçre"], answer: 1, hint: "Bebeğim, kuzey ışıkları..." }
+      ],
+      [
+        { q: "1. Seninle en çok konuştuğumuz konu ne?", options: ["Dedikodu", "Futbol", "Sinema"], answer: 0, hint: "Canımın içi, aşkım biliyor musun...." },
+        { q: "2. Bana ilk sen açıldığında ne diye açılmıştın?", options: ["Sana platonik kaldım kalbime zararsın", "Seni ilk gördüğüm an vuruldum", "Senden hoşlanıyorum"], answer: 0, hint: "Sevgilim, kavgalarda yüzüme vuruyorsun :(" },
+        { q: "3. \"Fenerli çocuk değil mi kanka yok tanışsam da arkadaş olurum\" kime söylenmişti?", options: ["Eren'e", "Kaan'a", "Mert'e"], answer: 0, hint: "Bitanem, cp'mizi çalan şerefsiz." }
+      ],
+      [
+        { q: "1. İlk kim yazdı?", options: ["Sen (kız yazdı yani)", "Ben yazdım", "Aynı saniye yazdık"], answer: 0, hint: "Bebeğim, birimiz küçüklüğündeki bir videosunu atmıştı." },
+        { q: "2. Bir yılın sonunda en çok istediğimiz şey ne?", options: ["Sımsıkı sarılmak", "Uzun bir tatile çıkmak", "Birlikte film izlemek"], answer: 0, hint: "Canımın içi, bu mesafenin bittiği o ilk an..." },
+        { q: "3. Sana ilk büyük sürprizim neydi?", options: ["Bir web sitesi tasarlamam", "Şiir yazmam", "Playlist hazırlamam"], answer: 0, hint: "Sevgilim, doğum günü hediyen." }
+      ],
+      [
+        { q: "1. Konuştuğumuzda en çok sevindiğimiz şey ne?", options: ["Aynı kelimeyi aynı anda yazınca", "Uzun sesli atınca", "Sabaha kadar uyanık kalınca"], answer: 0, hint: "Bitanem, \"kopyalamasana beni\"." },
+        { q: "2. Eğer ilişkimizin bir simgesi olsaydı bu ne olurdu?", options: ["Yıldız", "Ay", "Güneş"], answer: 0, hint: "Bebeğim, gökyüzünü aydınlatan en güzel şey." },
+        { q: "3. Bu bir yıl içinde ilişkimiz bize neyi öğretti?", options: ["Mesafelerle hislerin değişmediğini", "Zamanın her şeyi unutturduğunu", "Mesafelerin imkânsız olduğunu"], answer: 0, hint: "Canımın içi, 2600 kilometre." }
+      ]
+    ];
+    const FINAL_LETTER = `Canımın içi...\n\nEğer şu an bu yazıyı okuyorsan demek ki bütün seviyeleri tamamladın ve oyunun sonuna kadar gelebildin. Ama biliyor musun güzelim benim için bu oyunun en güzel kısmı sonuna ulaşman değil bu oyunu senin için hazırlarken seni düşünerek geçirdiğim zaman oldu. Belki sana sıradan bir oyun gibi görünebilir ama benim için her ayrıntısında senin olduğun küçük bir dünya hazırlamak istedim.\n\nBitanem koskoca bir yılı geride bıraktık. Bir yıl boyunca bazen güldük bazen özledik bazen üzüldük bazen de birbirimizi anlamakta zorlandık. Ama bütün bunlara rağmen hayatımda olmanı hiç sıradan görmedim. Aşkım henüz birbirimize sarılamadık yan yana yürüyemedik aynı masada oturup uzun uzun sohbet edemedik. Belki de en çok istediğimiz şeylerden biri bu. Ama aramızdaki mesafe sana duyduğum sevgiyi ve verdiğim değeri hiçbir zaman küçültmedi.\n\nSeninle konuştuğum en sıradan gün bile benim için güzel bir anıya dönüşebiliyor. Bazen bir mesajın bazen sesin bazen de küçücük bir gülüşün bütün günümü güzelleştirebiliyor. Belki her zaman mükemmel olamadık belki her şeyi doğru yapamadık ama ben yaşadığımız hiçbir şeyi değersiz görmüyorum. Seninle daha yaşayacağımız çok şey kuracağımız çok hayal ve birbirimize anlatacağımız çok hikâye olduğuna inanıyorum.\n\nBebeğim umarım bir gün bu yazıyı okurken yanımda olursun ve sana bunları bir ekranın arkasından değil gözlerinin içine bakarak söyleyebilirim. O gün geldiğinde bugün hazırladığım bu küçük oyunu da hatırlarız belki. Sana kocaman bir hediye vermek istedim ama aslında vermek istediğim şey çok daha basit: Seni düşündüğümü sana değer verdiğimi ve hayatımda olduğun için ne kadar mutlu olduğumu hissettirmek.\n\nİyi ki tanışmışız iyi ki hayatıma girmişsin iyi ki benim İlaydam olmuşsun. Birinci yılımız kutlu olsun aşkım. Seni çok seviyorum canımın içi. Bu daha başlangıç olsun.`;
+    document.getElementById("portrait").innerHTML = `<svg width="50" height="50" viewBox="0 0 16 16" shape-rendering="crispEdges"><rect x="2" y="2" width="12" height="13" fill="#171124"/><rect x="2" y="4" width="2" height="10" fill="#1c1526"/><rect x="12" y="4" width="2" height="10" fill="#1c1526"/><rect x="4" y="4" width="8" height="7" fill="#c58a66"/><rect x="4" y="3" width="8" height="3" fill="#1c1526"/><rect x="5" y="7" width="2" height="2" fill="#3a2013"/><rect x="9" y="7" width="2" height="2" fill="#3a2013"/><rect x="3" y="11" width="10" height="5" fill="#1b1924"/></svg>`;
+    const canvas = document.getElementById("game"), ctx = canvas.getContext("2d"), GROUND_Y = 420;
+    let levelIdx = 0, solved = LEVELS.map(() => [false, false, false]), activeQuestion = null, finalShown = false;
+    const player = { x: 110, y: GROUND_Y, vx: 0, vy: 0, grounded: true, facing: 1, walk: 0 };
+    const keys = { left: false, right: false, jump: false };
+    const blocks = () => [280, 520, 760].map((x, i) => ({ x, y: GROUND_Y - 54, size: 46, index: i }));
+    const updateHud = () => {
+      document.getElementById("lv-badge").textContent = `Lv. ${levelIdx + 1}`;
+      document.getElementById("score-box").textContent = `★ ${solved.flat().filter(Boolean).length} / 18`;
+    };
+    const px = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+    function draw() {
+      const g = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+      g.addColorStop(0, "#140b29"); g.addColorStop(0.55, "#2b164d"); g.addColorStop(1, "#4d236b");
+      ctx.fillStyle = g; ctx.fillRect(0, 0, canvas.width, GROUND_Y);
+      ctx.fillStyle = "#ffe9a8"; ctx.beginPath(); ctx.arc(640, 105, 34, 0, Math.PI * 2); ctx.fill();
+      px(55, GROUND_Y - 110, 95, 110, "#221336"); px(78, GROUND_Y - 82, 20, 22, "#ffd166"); px(108, GROUND_Y - 82, 20, 22, "#ffd166");
+      px(0, GROUND_Y, canvas.width, canvas.height - GROUND_Y, "#2c1942"); px(0, GROUND_Y, canvas.width, 14, "#4b8f5c");
+      const t = Date.now() * 0.005;
+      blocks().forEach((b) => {
+        const done = solved[levelIdx][b.index], bob = Math.sin(t + b.index) * 4;
+        px(b.x, b.y + bob, b.size, b.size, done ? "#3b2a5c" : "#ffd166");
+        ctx.fillStyle = done ? "#b59be6" : "#2b164d"; ctx.font = "bold 24px Courier New"; ctx.textAlign = "center";
+        ctx.fillText(done ? "✓" : "?", b.x + 23, b.y + 32 + bob);
+      });
+      ctx.save(); ctx.translate(player.x, player.y);
+      if (player.facing === -1) { ctx.scale(-1, 1); ctx.translate(-48, 0); }
+      const s = Math.abs(player.vx) > 0.1 ? Math.sin(player.walk) * 4 : 0;
+      px(6, -78, 36, 14, "#1a1424"); px(3, -68, 10, 48, "#1a1424"); px(35, -68, 10, 42, "#1a1424");
+      px(13, -72, 22, 22, "#c58a66"); px(13, -75, 22, 7, "#1a1424");
+      px(18, -60, 4, 5, "#3a2013"); px(29, -60, 4, 5, "#3a2013");
+      px(11, -49, 26, 25, "#1b1924"); px(21, -49, 6, 22, "#e4e0ef");
+      px(14, -24 + s * 0.3, 9, 15, "#242230"); px(25, -24 - s * 0.3, 9, 15, "#242230");
+      px(11, -5 + s * 0.3, 15, 5, "#f3f1f8"); px(23, -5 - s * 0.3, 15, 5, "#f3f1f8");
+      ctx.restore();
+    }
+    function openQuestion(index) {
+      const item = LEVELS[levelIdx][index]; activeQuestion = index;
+      const modal = document.getElementById("modal");
+      document.getElementById("modal-title").textContent = `Seviye ${levelIdx + 1} — Soru ${index + 1}/3`;
+      document.getElementById("modal-question").textContent = item.q;
+      const hint = document.getElementById("modal-hint"); hint.style.display = "none";
+      document.getElementById("final-letter").style.display = "none"; document.getElementById("modal-close").style.display = "none";
+      const opts = document.getElementById("modal-options"); opts.innerHTML = "";
+      item.options.forEach((opt, i) => {
+        const b = document.createElement("button"); b.className = "opt-btn"; b.textContent = opt;
+        b.onclick = () => {
+          if (i === item.answer) {
+            solved[levelIdx][index] = true; updateHud(); modal.classList.remove("open"); activeQuestion = null;
+            if (solved[levelIdx].every(Boolean)) {
+              if (levelIdx < LEVELS.length - 1) { levelIdx++; player.x = 80; updateHud(); }
+              else if (!finalShown) { finalShown = true; openFinal(); }
+            }
+          } else { hint.textContent = `İpucu: ${item.hint}`; hint.style.display = "block"; }
+        };
+        opts.appendChild(b);
+      });
+      modal.classList.add("open");
+    }
+    function openFinal() {
+      const modal = document.getElementById("modal");
+      document.getElementById("modal-title").textContent = "365 — Son Mesaj";
+      document.getElementById("modal-question").textContent = ""; document.getElementById("modal-hint").style.display = "none";
+      document.getElementById("modal-options").innerHTML = "";
+      const fl = document.getElementById("final-letter"); fl.textContent = FINAL_LETTER; fl.style.display = "block";
+      const c = document.getElementById("modal-close"); c.style.display = "inline-block"; c.onclick = () => modal.classList.remove("open");
+      modal.classList.add("open");
+    }
+    function loop() {
+      if (activeQuestion === null && !document.getElementById("modal").classList.contains("open")) {
+        player.vx = keys.left ? -4.5 : keys.right ? 4.5 : 0;
+        if (keys.left) player.facing = -1; if (keys.right) player.facing = 1;
+        if (keys.jump && player.grounded) { player.vy = -12; player.grounded = false; }
+        if (Math.abs(player.vx) > 0.1) player.walk += 0.25;
+        player.vy += 0.65; player.x = Math.max(20, Math.min(canvas.width - 68, player.x + player.vx)); player.y += player.vy;
+        if (player.y >= GROUND_Y) { player.y = GROUND_Y; player.vy = 0; player.grounded = true; }
+      }
+      draw();
+      const near = blocks().find((b) => Math.abs(player.x + 24 - (b.x + 23)) < 60);
+      const openBtn = document.getElementById("btn-open");
+      if (near && !solved[levelIdx][near.index]) { openBtn.style.display = "inline-block"; openBtn.onclick = () => openQuestion(near.index); }
+      else openBtn.style.display = "none";
+      requestAnimationFrame(loop);
+    }
+    const hold = (id, k) => { const e = document.getElementById(id); e.onpointerdown = () => keys[k] = true; e.onpointerup = e.onpointerleave = e.onpointercancel = () => keys[k] = false; };
+    hold("btn-left", "left"); hold("btn-right", "right"); hold("btn-jump", "jump");
+    window.onkeydown = (e) => { if (e.key === "ArrowLeft") keys.left = true; if (e.key === "ArrowRight") keys.right = true; if (e.key === "ArrowUp" || e.key === " ") keys.jump = true; };
+    window.onkeyup = (e) => { if (e.key === "ArrowLeft") keys.left = false; if (e.key === "ArrowRight") keys.right = false; if (e.key === "ArrowUp" || e.key === " ") keys.jump = false; };
+    updateHud(); loop();
+  </script>
+</body>
+</html>
